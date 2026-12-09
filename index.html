@@ -111,7 +111,12 @@ body:not(.embed) .expand-btn{display:none}
 .ann line{stroke:var(--black);stroke-width:1}
 .scale text{font:400 13px var(--sans);fill:var(--charcoal)}
 .scale .t{font-weight:700;fill:var(--ink);font-size:13px;letter-spacing:.08em;text-transform:uppercase}
-.legend{display:flex;flex-wrap:wrap;align-items:flex-end;gap:4px 3px;padding:8px 8px 10px;font-size:.74rem;border-top:1px solid var(--cloud)}
+.legend{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 18px;padding:10px 12px 12px;font-size:.74rem;border-top:1px solid var(--cloud)}
+.lh{font:700 .6rem/1.2 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink);margin-bottom:5px}
+.lgi{display:flex;flex-wrap:wrap;gap:4px}
+@media(max-width:600px){.lgi{display:grid;grid-template-columns:repeat(2,max-content)}}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--cerulean);flex:none}
+.lnote{margin:6px 0 0;font-size:.72rem;line-height:1.35;color:var(--charcoal);max-width:46em}
 .key{display:inline-flex;align-items:flex-end;gap:5px;margin-right:4px;color:var(--charcoal);line-height:1.15}
 #keysvg{display:block;overflow:visible}
 #keysvg text{font:400 10px var(--sans);fill:var(--charcoal)}
@@ -132,11 +137,13 @@ body:not(.embed) .expand-btn{display:none}
 <svg id="svg" role="img" aria-labelledby="hl"></svg>
 <div class="tip" id="tip" role="dialog" aria-live="polite"></div>
 <div class="legend" id="legend">
-<span class="key"><svg id="keysvg" aria-hidden="true"></svg><span>× systemwide<br>rate</span></span>
+<div class="lgrp"><div class="lh">Spike height</div><span class="key"><svg id="keysvg" aria-hidden="true"></svg><span>reports per million<br>entries</span></span></div>
+<div class="lgrp"><div class="lh">Color: compared with the systemwide rate</div><div class="lgi">
 <button type="button" class="lg" data-c="1"><span class="tri" style="background:var(--orange)"></span>Clearly above</button>
 <button type="button" class="lg" data-c="0"><span class="tri" style="background:#86878b;opacity:.62"></span>Not clearly different</button>
-<button type="button" class="lg" data-c="-1"><span class="tri" style="background:var(--cerulean)"></span>Clearly below</button>
+<button type="button" class="lg" data-c="-1"><svg width="11" height="16" viewBox="0 0 11 16" aria-hidden="true" style="flex:none"><path d="M1.5,13L5.5,2L9.5,13Z" fill="#217ebe" fill-opacity=".85"/></svg>Clearly below</button>
 <button type="button" class="lg" data-c="sm"><span class="ring"></span>Not ranked</button>
+</div><p class="lnote">"Clearly above" or "below" means the station's 95% confidence interval lies entirely above or below the systemwide rate. "Not clearly different" means the interval includes it: the rate is too close, or rests on too few incidents, to call it higher or lower.</p></div>
 </div>
 
 </div>
@@ -177,7 +184,7 @@ body:not(.embed) .expand-btn{display:none}
 </div>
 </div>
 <div class="source">
-<p><b>How to read it.</b> Spike height is a station's rate of reported crime per million entries, 2023 to 2025, as a multiple of the systemwide rate. Orange and blue mean the station's 95% range sits entirely above or below that rate; most stations can't be told apart from it, so close ranks mean little.</p>
+<p><b>How to read it.</b> Spike height is a station's rate of reported crime per million entries, 2023 to 2025; spikes are scaled within each crime type. Color answers a separate question: whether the rate is clearly different from the systemwide rate. Orange and blue mean the station's 95% range sits entirely above or below it (blue spikes are drawn at least a few pixels tall so they stay visible); grey means the numbers are too close or too few to tell, so close ranks mean little.</p>
 <p><b>What's counted.</b> NYPD complaints at subway stations, by report date. Violent crime is murder, rape, robbery and felony assault; all assault adds misdemeanor assault. Felony assault includes assaults on transit workers, and incidents on trains may be logged at the station where they were reported.</p>
 <p><b>Coverage.</b> Stations averaging 1 million or more entries a year are ranked; smaller ones are hollow dots with rough rates. Line figures count every station a line serves.</p>
 <p>Source: <a href="https://data.cityofnewyork.us/Public-Safety/NYPD-Complaint-Data-Historic/qgea-i56i" target="_blank" rel="noopener">NYPD complaint data</a>; MTA <a href="https://data.ny.gov/d/ak4z-sape" target="_blank" rel="noopener">station ridership</a>, <a href="https://data.ny.gov/d/39hk-dx4f" target="_blank" rel="noopener">station list</a> and GTFS route shapes; NYC Department of City Planning.</p>
@@ -204,7 +211,9 @@ const G={"vb":[1000,1503],"land":{"Queens":"M687.5,1384.9L692.1,1386.4L696,1391.
 const CAT={violent_crime:'violent crime',felony_assault:'felony assault',all_assault:'all assault',robbery:'robbery'};
 const TAG={'1':['Clearly above systemwide','#ff7c53','#050507'],'0':['Not clearly different','#eeeeee','#262626'],'-1':['Clearly below systemwide','#217ebe','#ffffff']};
 const LAB={Bronx:[840,170,'middle'],Manhattan:[150,560,'end'],Queens:[880,720,'middle'],Brooklyn:[560,1240,'middle']};
-const U=20;   // spike: 20 map units per 1x systemwide rate
+const HMAX=160;   // tallest ranked spike in each crime type, in map units
+const KS={};Object.keys(G.sys).forEach(k=>{KS[k]=HMAX/Math.max(...G.st.map(s=>s.m[k][1]));});
+const sh=(s,k)=>s.m[k][1]*KS[k];   // spike height: proportional to the rate per million entries
 const bw=s=>s.boro==='Manhattan'?3.6:4.6;   // half base width; narrower in dense Manhattan
 const NS='http://www.w3.org/2000/svg';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -233,23 +242,20 @@ svg.innerHTML=base;
 const gSp=document.getElementById('spikes'),gAnn=document.getElementById('ann'),gSc=document.getElementById('scale');
 
 // spike scale key, top left
-(()=>{return;const x0=30,y0=200;let h='';
-  [1,4,8].forEach((m,i)=>{const x=x0+14+i*52;h+=`<path class="spk c0" d="M${x-BW},${y0}L${x},${y0-m*U}L${x+BW},${y0}Z"/><text x="${x}" y="${y0+18}" text-anchor="middle">${m}×</text>`;});
-  h+=`<text x="${x0}" y="${y0+38}">× systemwide rate</text>`;gSc.innerHTML=h;})();
 
 const mult=(s,k)=>s.m[k][1]/G.sys[k];
 function draw(){
   const list=G.st.filter(s=>shown[String(s.m[cur][4])]).sort((a,b)=>a.y-b.y);
-  gSp.innerHTML=list.map(s=>{const h=Math.max(1.5,mult(s,cur)*U),c=s.m[cur][4],w=bw(s),d=`M${s.x-w},${s.y}L${s.x},${s.y-h}L${s.x+w},${s.y}Z`;
-    return `<g data-id="${esc(s.id)}"${onLine(s)?'':' class="dim"'}><path class="spk c${c}${sel===s.id?' sel':''}" d="${d}"/>${c===-1?`<circle class="bdot" cx="${s.x}" cy="${s.y}" r="2.8"/>`:''}<path class="hit" d="${d}"/></g>`;}).join('');
+  gSp.innerHTML=list.map(s=>{const c=s.m[cur][4],h=Math.max(c===-1?7:1.5,sh(s,cur)),w=bw(s),d=`M${s.x-w},${s.y}L${s.x},${s.y-h}L${s.x+w},${s.y}Z`;
+    return `<g data-id="${esc(s.id)}"${onLine(s)?'':' class="dim"'}><path class="spk c${c}${sel===s.id?' sel':''}" d="${d}"/><path class="hit" d="${d}"/></g>`;}).join('');
   document.querySelectorAll('#small>g').forEach(g=>{const st=G.sm.find(t=>t.id===g.dataset.id);g.classList.toggle('dim',!onLine(st));});
   document.getElementById('lineHi').innerHTML=line?`<path d="${G.routes[line].d}" stroke="${G.routes[line].c}"/>`:'';
   // annotate the two highest-rate stations that are clearly above
   const top=G.st.filter(s=>s.m[cur][4]===1&&onLine(s)).sort((a,b)=>mult(b,cur)-mult(a,cur)).slice(0,2);
   const side0=top[0]&&top[0].x>640?-1:1;
-  gAnn.innerHTML=top.map((s,i)=>{const h=mult(s,cur)*U,dir=i===0?side0:(top[0]&&Math.abs(s.x-top[0].x)<260&&Math.abs(s.y-mult(s,cur)*U-(top[0].y-mult(top[0],cur)*U))<70?-side0:(s.x>640?-1:1)),tx=s.x+dir*22,ty=s.y-h-4,anc=dir<0?'end':'start';
+  gAnn.innerHTML=top.map((s,i)=>{const h=sh(s,cur),dir=i===0?side0:(top[0]&&Math.abs(s.x-top[0].x)<260&&Math.abs(s.y-sh(s,cur)-(top[0].y-sh(top[0],cur)))<70?-side0:(s.x>640?-1:1)),tx=s.x+dir*22,ty=s.y-h-4,anc=dir<0?'end':'start';
     return `<line x1="${s.x}" y1="${s.y-h}" x2="${tx}" y2="${ty-14}"/><text x="${tx}" y="${ty-18}" text-anchor="${anc}">${esc(short(s.name))}</text>
-    <text class="sub" x="${tx}" y="${ty}" text-anchor="${anc}">${fx(mult(s,cur))} · ${fInc(s.m[cur][0])} reports</text>`;}).join('');
+    <text class="sub" x="${tx}" y="${ty}" text-anchor="${anc}">${f2(s.m[cur][1])} per million · ${Math.round(s.m[cur][0])} reports</text>`;}).join('');
 }
 
 const tip=document.getElementById('tip'),mapcol=document.getElementById('mapcol');
@@ -258,19 +264,19 @@ function showTip(id){
   if(sm){hideTip();sel=id;document.querySelectorAll('.sm').forEach(c=>c.classList.toggle('sel',c.parentNode.dataset.id===id));
     const n=sm.inc[cur],r=sm.r[cur];
     tip.innerHTML=`<button class="x" type="button" aria-label="Close">×</button><h3>${esc(sm.name)}</h3><div class="sub">${esc(sm.boro)} · ${fi(sm.ent)} entries a year</div>
-    <div class="big" style="color:var(--charcoal)">${fx(r[0]/G.sys[cur])}</div><div>the systemwide ${esc(CAT[cur])} rate</div>
+    <div class="big" style="color:var(--charcoal)">${f2(r[0])}</div><div>${esc(CAT[cur])} reports per million entries, ${fx(r[0]/G.sys[cur])} the systemwide rate</div>
     <span class="tag" style="background:#eeeeee;color:#262626">Not ranked</span>
     <p style="margin:4px 0 0;color:var(--charcoal)">Too few riders for a reliable rate; treat as a rough estimate.</p>
-    <dl><dt>Per million entries</dt><dd>${f2(r[0])}</dd><dt>95% range</dt><dd>${f2(r[1])}–${f2(r[2])}</dd><dt>Systemwide</dt><dd>${f2(G.sys[cur])}</dd><dt>Reports, 2023–25</dt><dd>${fInc(n)}</dd></dl>`;
+    <dl><dt>95% range</dt><dd>${f2(r[1])}–${f2(r[2])}</dd><dt>Systemwide</dt><dd>${f2(G.sys[cur])}</dd><dt>Reports, 2023–25</dt><dd>${fInc(n)}</dd></dl>`;
     placeTip(sm.x,sm.y);return;}
   const s=G.st.find(t=>t.id===id); if(!s)return; sel=id; draw();
   const m=s.m[cur],t=TAG[String(m[4])],y=m[5];
   tip.innerHTML=`<button class="x" type="button" aria-label="Close">×</button><h3>${esc(s.name)}</h3><div class="sub">${esc(s.boro)} · ${fi(s.ent)} entries a year</div>
-  <div class="big">${fx(mult(s,cur))}</div><div>the systemwide ${esc(CAT[cur])} rate</div>
-  <span class="tag" style="background:${t[1]};color:${t[2]}">${t[0]}</span>
-  <dl><dt>Per million entries</dt><dd>${f2(m[1])}</dd><dt>95% range</dt><dd>${f2(m[2])}–${f2(m[3])}</dd><dt>Systemwide</dt><dd>${f2(G.sys[cur])}</dd>
+  <div class="big">${f2(m[1])}</div><div>${esc(CAT[cur])} reports per million entries, ${fx(mult(s,cur))} the systemwide rate</div>
+  <span class="tag" style="background:${t[1]};color:${t[2]}">${t[0]}</span>${m[4]===0?`<div style="font-size:.74rem;color:var(--charcoal);margin-top:2px">Its 95% range includes the systemwide rate, so it can't be called higher or lower.</div>`:''}
+  <dl><dt>95% range</dt><dd>${f2(m[2])}–${f2(m[3])}</dd><dt>Systemwide</dt><dd>${f2(G.sys[cur])}</dd>
   <dt>Reports, 2023–25</dt><dd>${fInc(m[0])}</dd>${y?`<dt>2023 · 2024 · 2025</dt><dd>${fInc(y[0])} · ${fInc(y[1])} · ${fInc(y[2])}</dd>`:''}</dl>`;
-  placeTip(s.x,s.y-mult(s,cur)*U);
+  placeTip(s.x,s.y-sh(s,cur));
 }
 function placeTip(px,py){
   tip.style.display='block';
@@ -342,9 +348,10 @@ const linesEl=document.getElementById('lines'),moreBtn=document.getElementById('
 moreBtn.addEventListener('click',()=>{const all=linesEl.classList.toggle('all');moreBtn.setAttribute('aria-expanded',all);moreBtn.textContent=all?'Show fewer lines':'Show all lines';postHeight();});
 linesEl.addEventListener('click',e=>{const li=e.target.closest('li[data-line]');if(li)setLine(li.dataset.line);});
 linesEl.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('li[data-line]')){e.preventDefault();setLine(e.target.dataset.line);}});
-function drawKey(){const k=document.getElementById('keysvg'),r=svg.getBoundingClientRect().width/VW,ms=[1,2,4],gap=19,hmax=4*U*r;
+function drawKey(){const k=document.getElementById('keysvg'),r=svg.getBoundingClientRect().width/VW,mx=Math.max(...G.st.map(s=>s.m[cur][1])),
+  st=[0.5,1,2,5,10].filter(v=>v*4<=mx).pop()||0.5,ms=[st,st*2,st*4],gap=24,hmax=ms[2]*KS[cur]*r;
   k.setAttribute('width',ms.length*gap);k.setAttribute('height',hmax+14);
-  k.innerHTML=ms.map((m,i)=>{const x=gap*i+10,y=hmax,h=m*U*r,w=4.6*r;return `<path d="M${x-w},${y}L${x},${y-h}L${x+w},${y}Z" fill="#86878b" fill-opacity=".62"/><text x="${x}" y="${y+12}" text-anchor="middle">${m}×</text>`;}).join('');}
+  k.innerHTML=ms.map((m,i)=>{const x=gap*i+12,y=hmax,h=m*KS[cur]*r,w=4.6*r;return `<path d="M${x-w},${y}L${x},${y-h}L${x+w},${y}Z" fill="#86878b" fill-opacity=".62"/><text x="${x}" y="${y+12}" text-anchor="middle">${m}</text>`;}).join('');}
 window.addEventListener('resize',drawKey);
 function render(){hideTip();draw();panels();drawKey();postHeight();}
 document.querySelectorAll('.toolbar button').forEach(b=>b.addEventListener('click',()=>{
